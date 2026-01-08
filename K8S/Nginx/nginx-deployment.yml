@@ -1,4 +1,3 @@
-
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -16,7 +15,11 @@ spec:
     spec:
       containers:
         - name: api-gateway
-          image: azouztarek/nginx:V_12
+          image: azouztarek/nginx:v_17
           ports:
-            - containerPort: 5000
-     
+            - containerPort: 80
+          envFrom:
+            - configMapRef:
+                name: gateway-services
+
+

@@ -92,33 +92,29 @@ wait_deployment_ready "auth-service" "${NAMESPACE}"
 
 #---------- Product Service ----------
 log "Déploiement du service Product-Service"
-# apply_or_die "${K8S_DIR}/product-service/product-config.yml"
 apply_or_die "${K8S_DIR}/product-service/product-deployment.yml"
 apply_or_die "${K8S_DIR}/product-service/product-service.yml"
 wait_deployment_ready "product-service" "${NAMESPACE}"
 
 #---------- Order Service ----------
 log "Déploiement du service Order-Service"
-# apply_or_die "${K8S_DIR}/order-service/order-config.yml"
 apply_or_die "${K8S_DIR}/order-service/order-deployment.yml"
 apply_or_die "${K8S_DIR}/order-service/order-service.yml"
 wait_deployment_ready "order-service" "${NAMESPACE}"
 
 # ---------- Frontend ----------
 log "Déploiement de l'application Frontend…"
-
+apply_or_die "${K8S_DIR}/front-service/frontend-config.yml"
 apply_or_die "${K8S_DIR}/front/front-deployment.yml"
 apply_or_die "${K8S_DIR}/front/front-service.yml"
 wait_deployment_ready "front-service" "${NAMESPACE}"
 
 # ---------- Nginx (API Gateway) ----------
 log "Déploiement de l'API Gateway (Nginx)…"
+apply_or_die "${K8S_DIR}/Nginx/nginx-conf.yml"
 apply_or_die "${K8S_DIR}/Nginx/nginx-deployment.yml"
 apply_or_die "${K8S_DIR}/Nginx/nginx-service.yml"
 wait_deployment_ready "api-gateway" "${NAMESPACE}"
-
-
-
 
 
 # ---------- Vérifications finales ----------

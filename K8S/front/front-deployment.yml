@@ -18,6 +18,8 @@ spec:
           image: azouztarek/front:V_4
           ports:
             - containerPort: 80
-
+          envFrom:
+            - configMapRef:
+                name: frontend-runtime-config
           
  

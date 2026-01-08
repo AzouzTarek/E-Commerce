@@ -1,0 +1,140 @@
+resolver kube-dns.kube-system.svc.cluster.local valid=10s;
+
+server {
+    listen 80;
+    server_name _;
+
+    # -------- CORS --------
+    set $cors_origin "";
+    if ($http_origin ~* "^http://.*") {
+        set $cors_origin $http_origin;
+    }
+
+    # -------- Error JWT --------
+    error_page 401 =403 /auth-denied;
+    location = /auth-denied {
+        default_type application/json;
+        return 403 '{"status":"error","message":"Accès refusé. Token JWT invalide ou absent."}';
+    }
+
+    # -------- AUTH SERVICE --------
+    location /api/auth/ {
+        proxy_pass http://${AUTH_SERVICE_HOST}:${AUTH_SERVICE_PORT};
+
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header Authorization $http_authorization;
+
+        # CORS
+        if ($request_method = OPTIONS) {
+            add_header 'Access-Control-Allow-Origin' '*' always;
+            add_header 'Access-Control-Allow-Methods' 'GET, POST, OPTIONS' always;
+            add_header 'Access-Control-Allow-Headers' 'Content-Type, Authorization' always;
+            return 204;
+        }
+
+        add_header 'Access-Control-Allow-Origin' '*' always;
+        add_header 'Access-Control-Allow-Methods' 'GET, POST, OPTIONS' always;
+        add_header 'Access-Control-Allow-Headers' 'Content-Type, Authorization' always;
+    }
+
+    # -------- ROUTE JWT VALIDATION (INTERNE) --------
+    location = /api/auth/validate {
+        internal;
+        proxy_pass http://${AUTH_SERVICE_HOST}:${AUTH_SERVICE_PORT}/api/auth/validate;
+        proxy_pass_request_body off;
+        proxy_set_header Content-Length "";
+        proxy_set_header Authorization $http_authorization;
+    }
+
+    # -------- PRODUCT SERVICE --------
+    
+    # Public routes
+    location /products/ {
+        proxy_pass http://${PRODUCT_SERVICE_HOST}:${PRODUCT_SERVICE_PORT};
+
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+
+        # CORS
+        if ($request_method = OPTIONS) {
+            add_header 'Access-Control-Allow-Origin' '*' always;
+            add_header 'Access-Control-Allow-Methods' 'GET, POST, OPTIONS' always;
+            add_header 'Access-Control-Allow-Headers' 'Content-Type, Authorization' always;
+            return 204;
+        }
+
+        add_header 'Access-Control-Allow-Origin' '*' always;
+        add_header 'Access-Control-Allow-Methods' 'GET, POST, OPTIONS' always;
+        add_header 'Access-Control-Allow-Headers' 'Content-Type, Authorization' always;
+    }
+
+    # Protected routes
+    location ~ ^/products/(AddProduct|UpdateProduct|DeleteProduct) {
+        auth_request /api/auth/validate;
+
+        proxy_pass http://${PRODUCT_SERVICE_HOST}:${PRODUCT_SERVICE_PORT};
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header Authorization $http_authorization;
+        proxy_set_header X-Auth-User $upstream_http_x_auth_user;
+        proxy_set_header X-Auth-Role $upstream_http_x_auth_role;
+
+        error_page 401 =403 /auth-denied;
+    }
+
+    # -------- ORDER SERVICE --------
+    location /api/order/ {
+        auth_request /api/auth/validate;
+
+        proxy_pass http://${ORDER_SERVICE_HOST}:${ORDER_SERVICE_PORT};
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header Authorization $http_authorization;
+        proxy_set_header X-Auth-User $upstream_http_x_auth_user;
+        proxy_set_header X-Auth-Role $upstream_http_x_auth_role;
+
+        # CORS
+        if ($request_method = OPTIONS) {
+            add_header 'Access-Control-Allow-Origin' "$cors_origin" always;
+            add_header 'Access-Control-Allow-Credentials' 'true' always;
+            add_header 'Access-Control-Allow-Methods' 'GET, POST, PUT, DELETE, OPTIONS, PATCH' always;
+            add_header 'Access-Control-Allow-Headers' 'Authorization, Content-Type, X-Auth-User, X-Auth-Role' always;
+            add_header 'Access-Control-Max-Age' 1728000 always;
+            add_header 'Content-Type' 'text/plain charset=UTF-8' always;
+            add_header 'Content-Length' 0 always;
+            return 204;
+        }
+
+        add_header 'Access-Control-Allow-Origin' "$cors_origin" always;
+        add_header 'Access-Control-Allow-Credentials' 'true' always;
+
+        # Gros POST
+        client_max_body_size 10M;
+    }
+
+    # -------- IMAGES --------
+    location /images/ {
+        proxy_pass http://${PRODUCT_SERVICE_HOST}:${PRODUCT_SERVICE_PORT}/images/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+    }
+
+    location /images/users/ {
+        proxy_pass http://${AUTH_SERVICE_HOST}:${AUTH_SERVICE_PORT}/images/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+    }
+
+    # -------- FRONT REACT --------
+    location / {
+        proxy_pass http://${FRONT_SERVICE_HOST}:${FRONT_SERVICE_PORT};
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection 'upgrade';
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_cache_bypass $http_upgrade;
+    }
+}
