@@ -14,6 +14,7 @@ Ce projet implémente une **architecture e-commerce microservices complète dép
 Le déploiement est entièrement orchestré par le script `deploy.sh`.
 
 ---
+```
 
 ## 🏗️ Architecture Globale
 [ Frontend (React) ]
@@ -33,7 +34,7 @@ v
 v
 [ PostgreSQL ] [ MongoDB ]
 
-text
+```
 
 ---
 
